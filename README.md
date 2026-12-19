@@ -13,7 +13,7 @@ This integration is inspired by [koying's smarthomesec_ha](https://github.com/ko
 ## ✨ Features
 
 - 🔒 **100% Local Control** - All communication stays on your local network
-- ⚡ **Responsive** - 5-second polling interval for near real-time updates
+- ⚡ **Responsive** - 5-second polling interval by default, configurable down to 2 seconds
 - 🚨 **Alarm Control Panel** - Arm/Disarm in multiple modes (Away, Home, Night) - no code required
 - 🔔 **Triggered State Detection** - Real-time alarm trigger detection via Contact ID events
 - 📡 **Binary Sensors** - Door contacts, motion detectors, smoke/CO detectors, water leak sensors, glass break detectors
@@ -157,9 +157,22 @@ when you add support for a device type.
 
 ### Polling
 
-- Default interval: 5 seconds
+- Default interval: 5 seconds, configurable between 2 and 300 seconds in the
+  integration options (Settings -> Devices & Services -> Vesta/Climax Local ->
+  Configure)
 - Panel status, device list, and event log are fetched concurrently for efficiency
 - Exponential backoff retry logic for network resilience
+
+Lowering the interval makes every entity react sooner, at the cost of more
+requests to the panel: each cycle is four concurrent CGI calls, and `logsGet`
+is by far the heaviest. Two caveats apply to the motion sensors derived from
+the event log (wired PIRs and PIR cameras, which report no status of their
+own):
+
+- They stay on for 30 seconds after an event regardless of the interval, so a
+  faster poll makes them turn on sooner but not off sooner.
+- The panel only logs their events while armed, unless the zone is configured
+  to always report. No polling interval changes that -- it is a panel setting.
 
 ## 🤝 Contributing
 

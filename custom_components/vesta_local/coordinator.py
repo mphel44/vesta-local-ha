@@ -18,7 +18,7 @@ from .client import (
     VestaData,
     VestaLocalClient,
 )
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -58,17 +58,23 @@ class VestaDataUpdateCoordinator(DataUpdateCoordinator[VestaData]):
         # platforms run so zone devices can link to it with via_device_id.
         self.panel_device_id: str | None = None
 
+        # Set in the options flow, which reloads the entry so a new interval
+        # takes effect immediately.
+        scan_interval = config_entry.options.get(
+            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+        )
+
         super().__init__(
             hass,
             _LOGGER,
             name=f"{DOMAIN}_{config_entry.entry_id}",
-            update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
+            update_interval=timedelta(seconds=scan_interval),
         )
 
         _LOGGER.debug(
             "Coordinator initialized for %s with %ds interval",
             client.host,
-            DEFAULT_SCAN_INTERVAL,
+            scan_interval,
         )
 
     async def _async_update_data(self) -> VestaData:

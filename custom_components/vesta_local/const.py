@@ -15,6 +15,7 @@ CONF_HOST: Final = "host"
 CONF_USERNAME: Final = "username"
 CONF_PASSWORD: Final = "password"
 CONF_USE_SSL: Final = "use_ssl"
+CONF_SCAN_INTERVAL: Final = "scan_interval"
 
 # API endpoints (local CGI)
 ENDPOINT_LOGIN: Final = "login"
@@ -24,8 +25,13 @@ ENDPOINT_PANEL_SET: Final = "panelCondPost"
 ENDPOINT_EVENT_LOG: Final = "logsGet"
 ENDPOINT_REPORTED_EVENTS: Final = "reportEventListGet"
 
-# Polling configuration
+# Polling configuration. The interval is user-configurable in the options
+# flow; the bounds keep a typo from either hammering the panel or making the
+# integration look dead. Every poll costs four concurrent CGI requests, and
+# logsGet is by far the heaviest of them.
 DEFAULT_SCAN_INTERVAL: Final = 5  # seconds
+MIN_SCAN_INTERVAL: Final = 2  # seconds
+MAX_SCAN_INTERVAL: Final = 300  # seconds
 
 # Motion derived from the event log. Wired PIRs and PIR cameras never report
 # a status in deviceListGet, so a "Response" log entry for their zone turns
