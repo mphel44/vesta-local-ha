@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -80,21 +80,27 @@ class VestaDeviceEntity(VestaEntity):
         # Set unique ID based on device
         self._attr_unique_id = f"{entry_id}_{device.device_id}"
 
+        # Link the zone device to the panel it belongs to. The field is passed
+        # to the constructor rather than assigned afterwards: on HA 2026.x a
+        # device info is a dataclass, where item assignment is deprecated and
+        # stops working in 2027.12, while on older versions it is a TypedDict,
+        # where attribute assignment never worked. Only the constructor is
+        # correct on both.
+        panel_device_id = getattr(coordinator, "panel_device_id", None)
+        if _SUPPORTS_VIA_DEVICE_ID and panel_device_id:
+            link: dict[str, Any] = {"via_device_id": panel_device_id}
+        else:
+            link = {"via_device": (DOMAIN, entry_id)}
+
         # Device info for Home Assistant device registry
-        device_info = DeviceInfo(
+        self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{entry_id}_{device.device_id}")},
             name=device.name,
             manufacturer=MANUFACTURER,
             model=DEVICE_TYPE_NAMES.get(device.type_f, device.type_f),
             serial_number=device.device_id,
+            **link,  # type: ignore[typeddict-item]
         )
-        # Link the zone device to the panel it belongs to.
-        panel_device_id = getattr(coordinator, "panel_device_id", None)
-        if _SUPPORTS_VIA_DEVICE_ID and panel_device_id:
-            device_info["via_device_id"] = panel_device_id  # type: ignore[typeddict-unknown-key]
-        else:
-            device_info["via_device"] = (DOMAIN, entry_id)  # type: ignore[typeddict-unknown-key]
-        self._attr_device_info = device_info
 
     @property
     def device_data(self) -> DeviceStatus | None:
