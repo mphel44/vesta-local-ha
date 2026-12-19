@@ -4,6 +4,7 @@ This module manages data polling and state updates for the alarm panel.
 """
 from __future__ import annotations
 
+import inspect
 import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING
@@ -18,12 +19,22 @@ from .client import (
     VestaData,
     VestaLocalClient,
 )
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
+
+# Without an explicit config entry, the base coordinator resolves one from a
+# ContextVar and overwrites the attribute set above. Home Assistant does not
+# plan to enforce this for custom integrations, but the ContextVar is only
+# populated during setup, and reaching for it makes the coordinator
+# untestable without a running Home Assistant. The keyword does not exist on
+# older versions, so only pass it when the running HA accepts it.
+_SUPPORTS_CONFIG_ENTRY_KWARG = (
+    "config_entry" in inspect.signature(DataUpdateCoordinator.__init__).parameters
+)
 
 
 class VestaDataUpdateCoordinator(DataUpdateCoordinator[VestaData]):
@@ -58,17 +69,28 @@ class VestaDataUpdateCoordinator(DataUpdateCoordinator[VestaData]):
         # platforms run so zone devices can link to it with via_device_id.
         self.panel_device_id: str | None = None
 
+        # Set in the options flow, which reloads the entry so a new interval
+        # takes effect immediately.
+        scan_interval = config_entry.options.get(
+            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+        )
+
+        kwargs: dict[str, object] = {}
+        if _SUPPORTS_CONFIG_ENTRY_KWARG:
+            kwargs["config_entry"] = config_entry
+
         super().__init__(
             hass,
             _LOGGER,
             name=f"{DOMAIN}_{config_entry.entry_id}",
-            update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
+            update_interval=timedelta(seconds=scan_interval),
+            **kwargs,  # type: ignore[arg-type]
         )
 
         _LOGGER.debug(
             "Coordinator initialized for %s with %ds interval",
             client.host,
-            DEFAULT_SCAN_INTERVAL,
+            scan_interval,
         )
 
     async def _async_update_data(self) -> VestaData:

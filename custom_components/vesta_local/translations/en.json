@@ -72,11 +72,18 @@
     "step": {
       "init": {
         "title": "Vesta/Climax Local Options",
-        "description": "Update the credentials for your Vesta/Climax alarm panel.",
+        "description": "Update the credentials and polling interval for your Vesta/Climax alarm panel.",
         "data": {
           "username": "Username",
           "password": "Password",
-          "use_ssl": "Use HTTPS"
+          "use_ssl": "Use HTTPS",
+          "scan_interval": "Polling interval (seconds)"
+        },
+        "data_description": {
+          "username": "The username for your alarm panel (usually 'admin')",
+          "password": "The password for your alarm panel",
+          "use_ssl": "Enable if your panel uses HTTPS (e.g., via a reverse proxy)",
+          "scan_interval": "How often to poll the panel, between 2 and 300 seconds. Lower values react faster but put more load on the panel. Note that motion sensors derived from the event log stay on for 30 seconds regardless of this setting, and the panel only logs their events while armed."
         }
       }
     },

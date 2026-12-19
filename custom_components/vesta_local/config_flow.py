@@ -15,13 +15,26 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+)
 
 from .client import (
     VestaAuthenticationError,
     VestaConnectionError,
     VestaLocalClient,
 )
-from .const import CONF_USE_SSL, DOMAIN, INTEGRATION_TITLE
+from .const import (
+    CONF_SCAN_INTERVAL,
+    CONF_USE_SSL,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    INTEGRATION_TITLE,
+    MAX_SCAN_INTERVAL,
+    MIN_SCAN_INTERVAL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -351,6 +364,10 @@ class VestaLocalOptionsFlow(OptionsFlow):
             username = user_input[CONF_USERNAME]
             password = user_input[CONF_PASSWORD]
             use_ssl = user_input.get(CONF_USE_SSL, False)
+            # The number selector hands back a float.
+            scan_interval = int(
+                user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+            )
 
             # Test connection with new credentials
             client = VestaLocalClient(
@@ -372,6 +389,11 @@ class VestaLocalOptionsFlow(OptionsFlow):
                 await client.close()
 
             if not errors:
+                options = {CONF_SCAN_INTERVAL: scan_interval}
+                # Credentials live in data, the interval in options. Both are
+                # written before the reload so the new coordinator is built
+                # with the new interval -- async_create_entry only persists
+                # the options afterwards.
                 self.hass.config_entries.async_update_entry(
                     self.config_entry,
                     data={
@@ -380,11 +402,12 @@ class VestaLocalOptionsFlow(OptionsFlow):
                         CONF_PASSWORD: password,
                         CONF_USE_SSL: use_ssl,
                     },
+                    options=options,
                 )
                 await self.hass.config_entries.async_reload(
                     self.config_entry.entry_id
                 )
-                return self.async_create_entry(title="", data={})
+                return self.async_create_entry(title="", data=options)
 
         # Pre-fill with current values
         current = self.config_entry.data
@@ -399,6 +422,20 @@ class VestaLocalOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_USE_SSL, default=current.get(CONF_USE_SSL, False)
                 ): bool,
+                vol.Optional(
+                    CONF_SCAN_INTERVAL,
+                    default=self.config_entry.options.get(
+                        CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+                    ),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=MIN_SCAN_INTERVAL,
+                        max=MAX_SCAN_INTERVAL,
+                        step=1,
+                        mode=NumberSelectorMode.BOX,
+                        unit_of_measurement="seconds",
+                    )
+                ),
             }
         )
 
